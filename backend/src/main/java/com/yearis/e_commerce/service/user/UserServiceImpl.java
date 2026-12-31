@@ -95,13 +95,11 @@ public class UserServiceImpl implements UserService {
 
         // here we will only update what is sent in the request
         User currentUser = currentUser();
-        boolean isUpdated = false;
 
         if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
 
             if (!request.getFirstName().equals(currentUser.getFirstName())) {
                 currentUser.setFirstName(request.getFirstName());
-                isUpdated = true;
             }
         }
 
@@ -109,16 +107,11 @@ public class UserServiceImpl implements UserService {
 
             if (!request.getLastName().equals(currentUser.getLastName())) {
                 currentUser.setLastName(request.getLastName());
-                isUpdated = true;
             }
         }
-
-        if (isUpdated) {
-            User savedUser = userRepository.save(currentUser);
-            return mapToResponse(savedUser);
-        }
-
-        return mapToResponse(currentUser);
+        
+        User savedUser = userRepository.save(currentUser);
+        return mapToResponse(savedUser);        
     }
 
     @Override

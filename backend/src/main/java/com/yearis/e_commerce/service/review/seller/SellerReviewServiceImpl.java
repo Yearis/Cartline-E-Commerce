@@ -98,8 +98,8 @@ public class SellerReviewServiceImpl implements SellerReviewService {
 
         SellerReview savedReview = sellerReviewRepository.save(review);
 
-        User savedUser = userRepository.save(currentUser);
-        Seller savedSeller = sellerRepository.save(seller);
+        userRepository.save(currentUser);
+        sellerRepository.save(seller);
 
         return mapToResponse(savedReview);
     }
@@ -142,8 +142,6 @@ public class SellerReviewServiceImpl implements SellerReviewService {
             throw new ActionNotAllowedException("You are not authorized to update this review");
         }
 
-       boolean isUpdated = false;
-
        // now we check what field user has sent to update
 
         // if its service rating
@@ -152,7 +150,6 @@ public class SellerReviewServiceImpl implements SellerReviewService {
             // if service rating is not equal to its previous rating we update
             if (!reviewRequest.getServiceRating().equals(review.getServiceRating())) {
                 review.setServiceRating(reviewRequest.getServiceRating());
-                isUpdated = true;
             }
         }
 
@@ -162,7 +159,6 @@ public class SellerReviewServiceImpl implements SellerReviewService {
             // if delivery rating is not equal to its previous rating we update
             if (!reviewRequest.getDeliveryRating().equals(review.getDeliveryRating())) {
                 review.setDeliveryRating(reviewRequest.getDeliveryRating());
-                isUpdated = true;
             }
         }
 
@@ -172,7 +168,6 @@ public class SellerReviewServiceImpl implements SellerReviewService {
             // if packaging rating is not equal to its previous rating we update
             if (!reviewRequest.getPackagingRating().equals(review.getPackagingRating())) {
                 review.setPackagingRating(reviewRequest.getPackagingRating());
-                isUpdated = true;
             }
         }
 
@@ -182,21 +177,14 @@ public class SellerReviewServiceImpl implements SellerReviewService {
             // if product accuracy rating is not equal to its previous rating we update
             if (!reviewRequest.getProductAccuracyRating().equals(review.getProductAccuracyRating())) {
                 review.setProductAccuracyRating(reviewRequest.getProductAccuracyRating());
-                isUpdated = true;
             }
         }
 
-        // if rating is changed we re-calculate the overall rating and save it
-        if (isUpdated) {
+        review.calculateOverallRating();
+        review.getSeller().calculateAverageRating();
+        sellerRepository.save(currentUser.getSeller());
 
-            review.calculateOverallRating();
-            review.getSeller().calculateAverageRating();
-            sellerRepository.save(currentUser.getSeller());
-
-            return mapToResponse(sellerReviewRepository.save(review));
-        }
-
-        return mapToResponse(review);
+        return mapToResponse(sellerReviewRepository.save(review));
     }
 
     @Override

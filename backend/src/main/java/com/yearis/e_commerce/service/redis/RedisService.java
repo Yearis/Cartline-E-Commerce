@@ -48,6 +48,7 @@ public class RedisService {
             return;
         }
 
+        // this lazily creates the attempts when user has a failed attempt so it doesnt create it for every otp
         int attempts = 0;
         if (currentAttempts != null) {
             try {

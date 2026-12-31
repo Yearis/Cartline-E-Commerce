@@ -7,7 +7,6 @@ import com.yearis.e_commerce.payload.order.OrderRequest;
 import com.yearis.e_commerce.payload.order.OrderResponse;
 import com.yearis.e_commerce.payload.orderitem.OrderItemResponse;
 import com.yearis.e_commerce.payload.product.ProductResponseSummary;
-import com.yearis.e_commerce.repository.cart.CartRepository;
 
 import com.yearis.e_commerce.repository.order.OrderRepository;
 import com.yearis.e_commerce.repository.user.UserRepository;
@@ -34,7 +33,6 @@ public class OrderServiceImpl implements OrderService {
 
     private final ProductService productService;
     private final CartService cartService;
-    private final CartRepository cartRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
 
@@ -215,16 +213,27 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // now we check if order status is beyond processing then it's not possible
-        if (Set.of(
-                    OrderStatus.IN_TRANSIT,
-                    OrderStatus.ARRIVED_AT_HUB,
-                    OrderStatus.OUT_FOR_DELIVERY,
-                    OrderStatus.DELIVERED,
-                    OrderStatus.CANCELLED
-                ).contains(order.getOrderStatus())) {
+        if (!Set.of(
+                OrderStatus.PENDING, 
+                OrderStatus.PROCESSING
+            ).contains(order.getOrderStatus())) {
 
             throw new ActionNotAllowedException("Order cannot be cancelled because it is already " + order.getOrderStatus());
         }
+        
+        // Unnecessary work
+        /*
+            if (Set.of(
+                        OrderStatus.IN_TRANSIT,
+                        OrderStatus.ARRIVED_AT_HUB,
+                        OrderStatus.OUT_FOR_DELIVERY,
+                        OrderStatus.DELIVERED,
+                        OrderStatus.CANCELLED
+                    ).contains(order.getOrderStatus())) {
+
+                throw new ActionNotAllowedException("Order cannot be cancelled because it is already " + order.getOrderStatus());
+            }
+         */
 
         // now we restock
         order.getOrderItems().forEach(orderItem ->

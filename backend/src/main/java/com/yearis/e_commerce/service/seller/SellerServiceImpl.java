@@ -213,8 +213,6 @@ public class SellerServiceImpl implements SellerService {
             throw new SellerNotFoundException("Current user does not have a seller account.");
         }
 
-        boolean isUpdated = false;
-
         if (sellerUpdateRequest.getStoreName() != null && !sellerUpdateRequest.getStoreName().isBlank()) {
 
             if (!sellerUpdateRequest.getStoreName().equals(seller.getStoreName())) {
@@ -223,7 +221,6 @@ public class SellerServiceImpl implements SellerService {
                     throw new ResourceAlreadyExistsException("Store name already taken.");
                 }
                 seller.setStoreName(sellerUpdateRequest.getStoreName());
-                isUpdated = true;
             }
         }
 
@@ -231,7 +228,6 @@ public class SellerServiceImpl implements SellerService {
 
             if (!sellerUpdateRequest.getBusinessAddress().equals(seller.getAddress())) {
                 seller.setAddress(sellerUpdateRequest.getBusinessAddress());
-                isUpdated = true;
             }
         }
 
@@ -242,16 +238,11 @@ public class SellerServiceImpl implements SellerService {
                     throw new ResourceAlreadyExistsException("Cannot use this number.");
                 }
                 seller.setBusinessPhoneNumber(sellerUpdateRequest.getBusinessPhoneNumber());
-                isUpdated = true;
             }
         }
-
-        if (isUpdated) {
-            Seller savedSeller = sellerRepository.save(seller);
-            return mapToResponse(savedSeller);
-        }
-
-        return mapToResponse(seller);
+        
+        Seller savedSeller = sellerRepository.save(seller);
+        return mapToResponse(savedSeller);
     }
 
     @Override

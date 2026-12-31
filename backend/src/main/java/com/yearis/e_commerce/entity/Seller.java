@@ -18,6 +18,7 @@ import java.util.Set;
 @Table(name = "sellers")
 public class Seller {
 
+    // this is populated by @MapsId column
     @Id
     @Column(name = "user_id")
     private Long id;

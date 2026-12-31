@@ -18,9 +18,9 @@ import java.util.Set;
 @Table(name = "carts")
 public class Cart {
 
+    // this is populated by @MapsId column
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "user_id")
     private Long id;
 
     @Column(name = "total_amount", nullable = false)
@@ -32,6 +32,7 @@ public class Cart {
 
 
     // 1 cart -> 1 user
+    @MapsId
     @OneToOne
     @JoinColumn(name = "user_id")
     private User user;

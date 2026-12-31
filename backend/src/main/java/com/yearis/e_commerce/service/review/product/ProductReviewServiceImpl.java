@@ -99,8 +99,8 @@ public class ProductReviewServiceImpl implements ProductReviewService {
 
         ProductReview savedReview = productReviewRepository.save(review);
 
-        User savedUser = userRepository.save(currentUser);
-        Product savedProduct = productRepository.save(product);
+        userRepository.save(currentUser);
+        productRepository.save(product);
 
         return mapToResponse(savedReview);
     }
@@ -168,8 +168,6 @@ public class ProductReviewServiceImpl implements ProductReviewService {
             throw new ActionNotAllowedException("You are not authorized to update this review");
         }
 
-        boolean isUpdated = false;
-
         // now we check what field user has sent to update
 
         // if its rating
@@ -178,7 +176,6 @@ public class ProductReviewServiceImpl implements ProductReviewService {
             // if rating is not equal to its previous rating we update
             if (!reviewRequest.getRating().equals(review.getRating())) {
                 review.setRating(reviewRequest.getRating());
-                isUpdated = true;
             }
         }
 
@@ -188,20 +185,13 @@ public class ProductReviewServiceImpl implements ProductReviewService {
             // if comment is not equal to its previous comment we update
             if (!reviewRequest.getComment().equals(review.getComment())) {
                 review.setComment(reviewRequest.getComment());
-                isUpdated = true;
             }
         }
 
-        // if review is changed we save it
-        if (isUpdated) {
+        review.getProduct().calculateAverageRating();
+        productRepository.save(review.getProduct());
 
-            review.getProduct().calculateAverageRating();
-            productRepository.save(review.getProduct());
-
-            return mapToResponse(productReviewRepository.save(review));
-        }
-
-        return mapToResponse(review);
+        return mapToResponse(productReviewRepository.save(review));
     }
 
     @Override
