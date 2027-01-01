@@ -1,12 +1,11 @@
 # version for our compose.yaml file
-version: '3.8'
+version: "3.8"
 
 # List of my technologies used
 services:
-
     # 1st technology is MySQL we fix its version to 8.0
     mysql:
-        image: 'mysql:8.0'
+        image: "mysql:8.0"
         container_name: mysql_e_commerce_db_container
         env_file: .env
         # we set our credentials
@@ -18,7 +17,7 @@ services:
 
         # we set our port for our database
         ports:
-            - '3309:3306'
+            - "3309:3306"
 
         # our storage for container
         volumes:
@@ -33,12 +32,12 @@ services:
 
     # 2nd technology is Redis
     redis:
-        image: 'redis:7.4-alpine'
+        image: "redis:7.4-alpine"
         container_name: redis_e_commerce_cache_container
-        
+
         # we set our ports
         ports:
-            - '6379:6379'
+            - "6379:6379"
         volumes:
             - redis_e_commerce_cache_data:/data
 
@@ -57,25 +56,75 @@ services:
 
         restart: always
 
+    # 3rd tech is MongoDB
+    mongo:
+        image: "mongo:7.0"
+        container_name: mongo_e_commerce_db_container
+        ports:
+            - "27017:27017"
+        volumes:
+            - mongo_e_commerce_data:/data/db
+        healthcheck:
+            test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        restart: always
+
+    # 4th tech is Meiliesearch Search Engine
+    meilisearch:
+        image: "getmeili/meilisearch:v1.11"
+        container_name: meilisearch_e_commerce_container
+        ports:
+            - "7700:7700"
+        env_file: .env
+        environment:
+            MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+        volumes:
+            - meili_e_commerce_data:/meili_data
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "wget",
+                    "--no-verbose",
+                    "--tries=1",
+                    "--spider",
+                    "http://localhost:7700/health",
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        restart: always
+
+    # Our Backend
     backend:
         build: .
         container_name: cartline-backend
         ports:
-            - '8080:8080'
+            - "8080:8080"
         depends_on:
             mysql:
                 condition: service_healthy
             redis:
                 condition: service_healthy
+            mongo:
+                condition: service_healthy
+            meilisearch:
+                condition: service_healthy
         env_file: .env
         environment:
             DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DB}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
             REDIS_HOST: redis
+            MONGO_URI: mongodb://mongo:27017/cartline_catalog
+            MEILI_HOST: http://meilisearch:7700
 
 # we declare our storage
 volumes:
     mysql_e_commerce_db_data:
     redis_e_commerce_cache_data:
+    mongo_e_commerce_data:
+    meili_e_commerce_data:
 
 # commands
 #   To run the container: docker-compose up -d
