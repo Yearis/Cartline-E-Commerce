@@ -3,6 +3,7 @@ package com.yearis.e_commerce.service.category;
 import com.yearis.e_commerce.entity.Category;
 import com.yearis.e_commerce.exception.CategoryNotFoundException;
 import com.yearis.e_commerce.exception.ResourceAlreadyExistsException;
+import com.yearis.e_commerce.mapper.CategoryMapper;
 import com.yearis.e_commerce.payload.category.CategoryRequest;
 import com.yearis.e_commerce.payload.category.CategoryResponse;
 import com.yearis.e_commerce.repository.category.CategoryRepository;
@@ -22,25 +23,7 @@ import java.util.stream.Collectors;
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
-
-    // --- Mappers ---
-
-    private CategoryResponse mapToResponse(Category category) {
-
-        CategoryResponse response = new CategoryResponse();
-        response.setId(category.getId());
-        response.setName(category.getName());
-
-        return response;
-    }
-
-    private Category mapToEntity(CategoryRequest request) {
-
-        Category category = new Category();
-        category.setName(request.getName());
-
-        return category;
-    }
+    private final CategoryMapper categoryMapper;
 
     @Override
     @Transactional
@@ -50,11 +33,11 @@ public class CategoryServiceImpl implements CategoryService {
             throw new ResourceAlreadyExistsException("Category with name '" + request.getName() + "' already exists.");
         }
 
-        Category newCategory = mapToEntity(request);
+        Category newCategory = categoryMapper.toEntity(request);
 
         Category savedCategory = categoryRepository.save(newCategory);
 
-        return mapToResponse(savedCategory);
+        return categoryMapper.toResponse(savedCategory);
     }
 
     @Override
@@ -63,7 +46,7 @@ public class CategoryServiceImpl implements CategoryService {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + categoryId));
 
-        return mapToResponse(category);
+        return categoryMapper.toResponse(category);
     }
 
     @Override
@@ -74,7 +57,7 @@ public class CategoryServiceImpl implements CategoryService {
         Page<Category> categoryPage = categoryRepository.findByNameContainingIgnoreCase(name, pageable);
 
         return categoryPage.getContent().stream()
-                .map(category -> mapToResponse(category))
+                .map(categoryMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
@@ -86,7 +69,7 @@ public class CategoryServiceImpl implements CategoryService {
         Page<Category> categoryPage = categoryRepository.findAll(pageable);
 
         return categoryPage.getContent().stream()
-                .map(category -> mapToResponse(category))
+                .map(categoryMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
@@ -101,7 +84,7 @@ public class CategoryServiceImpl implements CategoryService {
 
         Category savedCategory = categoryRepository.save(existingCategory);
 
-        return mapToResponse(savedCategory);
+        return categoryMapper.toResponse(savedCategory);
     }
 
     @Override

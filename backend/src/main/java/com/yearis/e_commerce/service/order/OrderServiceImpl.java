@@ -3,26 +3,20 @@ package com.yearis.e_commerce.service.order;
 import com.yearis.e_commerce.entity.*;
 import com.yearis.e_commerce.enums.OrderStatus;
 import com.yearis.e_commerce.exception.*;
+import com.yearis.e_commerce.mapper.OrderMapper;
+import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.order.OrderRequest;
 import com.yearis.e_commerce.payload.order.OrderResponse;
-import com.yearis.e_commerce.payload.orderitem.OrderItemResponse;
-import com.yearis.e_commerce.payload.product.ProductResponseSummary;
 
 import com.yearis.e_commerce.repository.order.OrderRepository;
-import com.yearis.e_commerce.repository.user.UserRepository;
 import com.yearis.e_commerce.service.cart.CartService;
 import com.yearis.e_commerce.service.product.ProductService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -34,79 +28,15 @@ public class OrderServiceImpl implements OrderService {
     private final ProductService productService;
     private final CartService cartService;
     private final OrderRepository orderRepository;
-    private final UserRepository userRepository;
-
-    // --- Mappers ---
-
-    private OrderResponse mapToResponse(Order order) {
-
-        OrderResponse response = new OrderResponse();
-        response.setId(order.getId());
-        response.setOrderDateAndTime(order.getOrderDateAndTime());
-        response.setOrderStatus(order.getOrderStatus());
-        response.setShippingAddress(order.getShippingAddress());
-        response.setTotalAmount(order.getTotalAmount());
-
-        // now we set the order items
-        Set<OrderItemResponse> items = order.getOrderItems().stream()
-                .map(item -> {
-                    // we set the response for order items
-                    OrderItemResponse orderItemResponse = new OrderItemResponse();
-                    orderItemResponse.setId(item.getId());
-                    orderItemResponse.setProduct(mapToProductSummary(item.getProduct()));
-                    orderItemResponse.setQuantity(item.getQuantity());
-                    orderItemResponse.setUnitPrice(item.getUnitPrice());
-                    orderItemResponse.setTotalPrice(item.getTotalPrice());
-                    return  orderItemResponse;
-                }).collect(Collectors.toSet());
-
-        response.setOrderItems(items);
-
-        return response;
-    }
-
-    private ProductResponseSummary mapToProductSummary(Product product) {
-
-        ProductResponseSummary summary = new ProductResponseSummary();
-        summary.setId(product.getId());
-        summary.setName(product.getName());
-        summary.setBrand(product.getBrand());
-        summary.setDiscount(product.getDiscount());
-        summary.setPrice(product.getPrice());
-
-        if (product.getDiscount() != null && product.getDiscount().compareTo(BigDecimal.ZERO) > 0) {
-
-            BigDecimal discountAmount = product.getPrice()
-                    .multiply(product.getDiscount())
-                    .divide(new BigDecimal("100"), RoundingMode.HALF_UP);
-
-            // discounted price = price - discountAmount
-            BigDecimal discountedPrice = product.getPrice().subtract(discountAmount);
-
-            summary.setDiscountedPrice(discountedPrice);
-        } else {
-
-            summary.setDiscountedPrice(product.getPrice());
-        }
-
-        return summary;
-    }
-
-    // --- Helpers ---
-    private User currentUser() {
-
-        String email = Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getName();
-
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-    }
+    private final OrderMapper orderMapper;
+    private final Utils utils;
 
     @Override
     @Transactional
     public OrderResponse placeOrder(OrderRequest orderRequest) {
 
         // get current user
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // to add to a cart we 1st get the cart
         Cart cart = currentUser.getCart();
@@ -167,14 +97,14 @@ public class OrderServiceImpl implements OrderService {
         // now we clear user's cart
         cartService.clearCart();
 
-        return mapToResponse(savedOrder);
+        return orderMapper.toResponse(savedOrder);
     }
 
     @Override
     @Transactional(readOnly = true)
     public OrderResponse getOrderById(Long orderId) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order with ID " + orderId + " not found"));
@@ -184,17 +114,17 @@ public class OrderServiceImpl implements OrderService {
             throw new ResourceAccessDeniedException("You cannot view this order.");
         }
 
-        return mapToResponse(order);
+        return orderMapper.toResponse(order);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<OrderResponse> getMyOrder() {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         return currentUser.getOrders().stream()
-                .map(order -> mapToResponse(order))
+                .map(orderMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
@@ -202,7 +132,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public OrderResponse cancelOrder(Long orderId) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order with ID " + orderId + " not found"));
@@ -242,6 +172,6 @@ public class OrderServiceImpl implements OrderService {
         order.setOrderStatus(OrderStatus.CANCELLED);
 
         Order savedOrder = orderRepository.save(order);
-        return mapToResponse(savedOrder);
+        return orderMapper.toResponse(savedOrder);
     }
 }

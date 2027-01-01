@@ -9,6 +9,7 @@ import com.yearis.e_commerce.enums.SellerStatus;
 import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.RoleNotFoundException;
 import com.yearis.e_commerce.exception.SellerNotFoundException;
+import com.yearis.e_commerce.mapper.SellerMapper;
 import com.yearis.e_commerce.payload.seller.SellerResponse;
 import com.yearis.e_commerce.repository.product.ProductRepository;
 import com.yearis.e_commerce.repository.role.RoleRepository;
@@ -33,21 +34,7 @@ public class AdminServiceImpl implements AdminService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final ProductRepository productRepository;
-
-    // --- Mappers ---
-    private SellerResponse mapToResponse(Seller seller) {
-
-        SellerResponse response = new SellerResponse();
-        response.setId(seller.getId());
-        response.setStoreName(seller.getStoreName());
-        response.setBusinessPhoneNumber(seller.getBusinessPhoneNumber());
-        response.setEmail(seller.getUser().getEmail());
-        response.setBusinessAddress(seller.getAddress());
-        response.setSellerStatus(seller.getSellerStatus());
-        response.setRating(seller.getAverageRating());
-
-        return response;
-    }
+    private final SellerMapper sellerMapper;
 
     @Override
     @Transactional
@@ -70,7 +57,7 @@ public class AdminServiceImpl implements AdminService {
 
         userRepository.save(user);
 
-        return mapToResponse(sellerRepository.save(seller));
+        return sellerMapper.toResponse(sellerRepository.save(seller));
     }
 
     @Override
@@ -88,7 +75,7 @@ public class AdminServiceImpl implements AdminService {
 
         userRepository.save(seller.getUser());
 
-        return mapToResponse(sellerRepository.save(seller));
+        return sellerMapper.toResponse(sellerRepository.save(seller));
     }
 
     @Override
@@ -113,7 +100,7 @@ public class AdminServiceImpl implements AdminService {
 
         productRepository.saveAll(products);
 
-        return mapToResponse(sellerRepository.save(seller));
+        return sellerMapper.toResponse(sellerRepository.save(seller));
     }
 
     // for approving or rejecting users
@@ -125,7 +112,7 @@ public class AdminServiceImpl implements AdminService {
         Page<Seller> sellerPage = sellerRepository.findSellersBySellerStatus(status, pageable);
 
         return sellerPage.getContent().stream()
-                .map(this::mapToResponse)
+                .map(sellerMapper::toResponse)
                 .toList();
     }
 }

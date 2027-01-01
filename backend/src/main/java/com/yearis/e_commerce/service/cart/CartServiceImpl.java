@@ -7,25 +7,19 @@ import com.yearis.e_commerce.entity.User;
 import com.yearis.e_commerce.exception.CartItemNotFoundException;
 import com.yearis.e_commerce.exception.InventoryException;
 import com.yearis.e_commerce.exception.ProductNotFoundException;
+import com.yearis.e_commerce.mapper.CartMapper;
+import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.cart.CartResponse;
 import com.yearis.e_commerce.payload.cartitem.CartItemRequest;
-import com.yearis.e_commerce.payload.cartitem.CartItemResponse;
-import com.yearis.e_commerce.payload.product.ProductResponseSummary;
 import com.yearis.e_commerce.repository.cart.CartRepository;
 import com.yearis.e_commerce.repository.product.ProductRepository;
-import com.yearis.e_commerce.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,71 +28,8 @@ public class CartServiceImpl implements CartService {
 
     private final ProductRepository productRepository;
     private final CartRepository cartRepository;
-    private final UserRepository userRepository;
-
-    // --- Mappers ---
-
-    private CartResponse mapToResponse(Cart cart) {
-
-        CartResponse response = new CartResponse();
-        response.setId(cart.getId());
-        response.setTotalAmount(cart.getTotalAmount());
-
-        // we need to add items to cart
-        Set<CartItemResponse> items = cart.getCartItems().stream()
-                .map(item -> {
-                    // we set the item to response
-                    CartItemResponse cartItemResponse = new CartItemResponse();
-                    cartItemResponse.setId(item.getId());
-                    cartItemResponse.setProduct(mapToProductSummary(item.getProduct()));
-                    cartItemResponse.setQuantity(item.getQuantity());
-                    cartItemResponse.setUnitPrice(item.getUnitPrice());
-                    cartItemResponse.setTotalPrice(item.getTotalPrice());
-                    return cartItemResponse;
-                }).collect(Collectors.toSet());
-
-        response.setItems(items);
-
-        return response;
-    }
-
-    // copied from our ProductServiceImpl
-    private ProductResponseSummary mapToProductSummary(Product product) {
-
-        ProductResponseSummary summary = new ProductResponseSummary();
-        summary.setId(product.getId());
-        summary.setName(product.getName());
-        summary.setBrand(product.getBrand());
-        summary.setPrice(product.getPrice());
-        summary.setDiscount(product.getDiscount());
-
-        if (product.getDiscount() != null && product.getDiscount().compareTo(BigDecimal.ZERO) > 0) {
-
-            BigDecimal discountAmount = product.getPrice()
-                    .multiply(product.getDiscount())
-                    .divide(new BigDecimal("100"), RoundingMode.HALF_UP);
-
-            // discounted price = price - discountAmount
-            BigDecimal discountedPrice = product.getPrice().subtract(discountAmount);
-
-            summary.setDiscountedPrice(discountedPrice);
-        } else {
-
-            summary.setDiscountedPrice(product.getPrice());
-        }
-
-        return summary;
-    }
-
-    // --- Helper ---
-
-    private User currentUser() {
-
-        String email = Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getName();
-
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-    }
+    private final CartMapper cartMapper;
+    private final Utils utils;
 
     private void calculateCartTotal(Cart cart) {
         // no we recalculate the total price of the cart
@@ -129,7 +60,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse addToCart(CartItemRequest cartItem) {
 
         // 1st we get our current user
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // now we can directly get the cart rather than using repository for it
         Cart userCart = currentUser.getCart();
@@ -183,7 +114,7 @@ public class CartServiceImpl implements CartService {
         // now we save
         Cart savedCart = cartRepository.save(userCart);
 
-        return mapToResponse(savedCart);
+        return cartMapper.toResponse(savedCart);
     }
 
     @Override
@@ -191,12 +122,12 @@ public class CartServiceImpl implements CartService {
     public CartResponse getCart() {
 
         // get the current user
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // we can now directly get the cart
         Cart cart = currentUser.getCart();
 
-        return mapToResponse(cart);
+        return cartMapper.toResponse(cart);
     }
 
     @Override
@@ -204,7 +135,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse decreaseItemQuantity(Long cartItemId) {
 
         // get the current user
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // 1st we check if cart exists or not
         Cart cart = currentUser.getCart();
@@ -231,7 +162,7 @@ public class CartServiceImpl implements CartService {
 
         Cart savedCart = cartRepository.save(cart);
 
-        return mapToResponse(savedCart);
+        return cartMapper.toResponse(savedCart);
     }
 
     @Override
@@ -239,7 +170,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse removeItemFromCart(Long cartItemId) {
 
         // get the current user
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // 1st we check if cart exists or not
         Cart cart = currentUser.getCart();
@@ -258,7 +189,7 @@ public class CartServiceImpl implements CartService {
 
         Cart savedCart = cartRepository.save(cart);
 
-        return mapToResponse(savedCart);
+        return cartMapper.toResponse(savedCart);
     }
 
     @Override
@@ -266,7 +197,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse clearCart() {
 
         // get the current user
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // 1st we check if cart exists or not
         Cart cart = currentUser.getCart();
@@ -279,6 +210,6 @@ public class CartServiceImpl implements CartService {
 
         Cart savedCart = cartRepository.save(cart);
 
-        return mapToResponse(savedCart);
+        return cartMapper.toResponse(savedCart);
     }
 }

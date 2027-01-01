@@ -5,6 +5,8 @@ import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.BadRequestException;
 import com.yearis.e_commerce.exception.InvalidPasswordException;
 import com.yearis.e_commerce.exception.UserAlreadyExistsException;
+import com.yearis.e_commerce.mapper.UserMapper;
+import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.auth.EmailVerificationRequest;
 import com.yearis.e_commerce.payload.auth.JwtAuthResponse;
 import com.yearis.e_commerce.payload.user.*;
@@ -18,14 +20,12 @@ import com.yearis.e_commerce.service.seller.SellerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,15 +40,8 @@ public class UserServiceImpl implements UserService {
     private final JwtService jwtService;
     private final CustomUserDetailsService customUserDetailsService;
     private final RefreshTokenService refreshTokenService;
-
-    // get our current user
-    private User currentUser() {
-
-        String email = Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getName();
-
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-    }
+    private final UserMapper userMapper;
+    private final Utils utils;
 
     // --- Helpers ---
     private String generateOtp() {
@@ -64,61 +57,30 @@ public class UserServiceImpl implements UserService {
         }
     }
 
-    // --- Mappers ---
-    private UserResponse mapToResponse(User user) {
-
-        UserResponse response = new UserResponse();
-        response.setId(user.getId());
-        response.setFirstName(user.getFirstName());
-        response.setLastName(user.getLastName());
-        response.setEmail(user.getEmail());
-
-        Set<String> roles = user.getRoles().stream()
-                .map(role -> role.getName())
-                .collect(Collectors.toSet());
-
-        response.setRoles(roles);
-        return response;
-    }
-
     @Override
     public UserResponse getUserProfile() {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
-        return mapToResponse(currentUser);
+        return userMapper.toResponse(currentUser);
     }
 
     @Override
     @Transactional
     public UserResponse updateUserProfile(UserUpdateRequest request) {
 
-        // here we will only update what is sent in the request
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
+        userMapper.updateEntityFromRequest(request, currentUser);
 
-        if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
-
-            if (!request.getFirstName().equals(currentUser.getFirstName())) {
-                currentUser.setFirstName(request.getFirstName());
-            }
-        }
-
-        if (request.getLastName() != null && !request.getLastName().isBlank()) {
-
-            if (!request.getLastName().equals(currentUser.getLastName())) {
-                currentUser.setLastName(request.getLastName());
-            }
-        }
-        
         User savedUser = userRepository.save(currentUser);
-        return mapToResponse(savedUser);        
+        return userMapper.toResponse(savedUser);
     }
 
     @Override
     @Transactional
     public String changePassword(PasswordChangeRequest request) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // now we check if newPassword and confirmedNewPassword match or not
         if (!request.getNewPassword().equals(request.getConfirmationNewPassword())) {
@@ -150,7 +112,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public String updateEmail(EmailUpdateRequest request) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         if (!passwordEncoder.matches(request.getCurrentPassword(), currentUser.getPassword())) {
             throw new InvalidPasswordException("Incorrect Password");
@@ -174,7 +136,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public JwtAuthResponse verifyUpdatedEmail(EmailVerificationRequest request) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         checkUserNotBlocked(request.getEmail());
 
@@ -214,7 +176,7 @@ public class UserServiceImpl implements UserService {
     public String deleteUser(UserDeleteRequest request) {
 
         // we get the current user as only you are able to delete your own acc
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         if (!passwordEncoder.matches(request.getUserPassword(), currentUser.getPassword())) {
 

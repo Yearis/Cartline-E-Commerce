@@ -8,24 +8,22 @@ import com.yearis.e_commerce.enums.SellerStatus;
 import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.ResourceAlreadyExistsException;
 import com.yearis.e_commerce.exception.SellerNotFoundException;
+import com.yearis.e_commerce.mapper.SellerMapper;
+import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.seller.SellerRequest;
 import com.yearis.e_commerce.payload.seller.SellerResponse;
 import com.yearis.e_commerce.payload.seller.SellerUpdateRequest;
 import com.yearis.e_commerce.repository.product.ProductRepository;
 import com.yearis.e_commerce.repository.seller.SellerRepository;
-import com.yearis.e_commerce.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -33,50 +31,16 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class SellerServiceImpl implements SellerService {
 
-    private final UserRepository userRepository;
     private final SellerRepository sellerRepository;
     private final ProductRepository productRepository;
-
-    // get our current user
-    private User currentUser() {
-        String email = Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getName();
-
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-    }
-
-    // --- Mappers ---
-    private SellerResponse mapToResponse(Seller seller) {
-
-        SellerResponse response = new SellerResponse();
-        response.setId(seller.getId());
-        response.setStoreName(seller.getStoreName());
-        response.setBusinessPhoneNumber(seller.getBusinessPhoneNumber());
-        response.setEmail(seller.getUser().getEmail());
-        response.setBusinessAddress(seller.getAddress());
-        response.setSellerStatus(seller.getSellerStatus());
-        response.setRating(seller.getAverageRating());
-
-        return response;
-    }
-
-    private Seller mapToEntity(SellerRequest request) {
-
-        Seller seller = new Seller();
-        seller.setStoreName(request.getStoreName());
-        seller.setBusinessPhoneNumber(request.getBusinessPhoneNumber());
-        seller.setAddress(request.getBusinessAddress());
-        seller.setSellerStatus(SellerStatus.PENDING);
-        seller.setUser(currentUser());
-
-        return seller;
-    }
+    private final SellerMapper sellerMapper;
+    private final Utils utils;
 
     @Override
     @Transactional
     public SellerResponse applyForSeller(SellerRequest sellerRequest) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // we check if they already have a store which is not closed
         Seller existingSeller = sellerRepository.findById(currentUser.getId()).orElse(null);
@@ -118,7 +82,7 @@ public class SellerServiceImpl implements SellerService {
             existingSeller.setAddress(sellerRequest.getBusinessAddress());
             existingSeller.setSellerStatus(SellerStatus.PENDING);
 
-            return mapToResponse(sellerRepository.save(existingSeller));
+            return sellerMapper.toResponse(sellerRepository.save(existingSeller));
         }
 
         // now we check if store name is already taken
@@ -139,11 +103,13 @@ public class SellerServiceImpl implements SellerService {
             throw new ResourceAlreadyExistsException("Cannot use this business address");
         }
 
-        Seller seller = mapToEntity(sellerRequest);
+        Seller seller = sellerMapper.toEntity(sellerRequest);
+        seller.setSellerStatus(SellerStatus.PENDING);
+        seller.setUser(currentUser);
 
         Seller savedSeller = sellerRepository.save(seller);
 
-        return mapToResponse(savedSeller);
+        return sellerMapper.toResponse(savedSeller);
     }
 
     @Override
@@ -152,13 +118,13 @@ public class SellerServiceImpl implements SellerService {
         Seller seller = sellerRepository.findById(sellerId)
                 .orElseThrow(() -> new SellerNotFoundException("Seller not found."));
 
-        return mapToResponse(seller);
+        return sellerMapper.toResponse(seller);
     }
 
     @Override
     public String getSellerApplicationStatus() {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
         Seller seller = currentUser.getSeller();
 
         // If the user has never applied, seller will be null as it's never created in applyForSeller
@@ -196,7 +162,7 @@ public class SellerServiceImpl implements SellerService {
         Page<Seller> sellerPage = sellerRepository.findSellersByStoreNameContaining(name, pageable);
 
         return sellerPage.getContent().stream()
-                .map(seller -> mapToResponse(seller))
+                .map(sellerMapper::toResponse)
                 .toList();
     }
 
@@ -205,7 +171,7 @@ public class SellerServiceImpl implements SellerService {
     public SellerResponse updateSellerInfo(SellerUpdateRequest sellerUpdateRequest) {
 
         // here we will only update what is sent in the request
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         Seller seller = currentUser.getSeller();
 
@@ -242,14 +208,14 @@ public class SellerServiceImpl implements SellerService {
         }
         
         Seller savedSeller = sellerRepository.save(seller);
-        return mapToResponse(savedSeller);
+        return sellerMapper.toResponse(savedSeller);
     }
 
     @Override
     @Transactional
     public void deactivateSellerAccount() {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
         Seller seller = currentUser.getSeller();
 
         if (currentUser.getSeller() == null) {

@@ -7,6 +7,8 @@ import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.ResourceAlreadyExistsException;
 import com.yearis.e_commerce.exception.ReviewNotFoundException;
 import com.yearis.e_commerce.exception.SellerNotFoundException;
+import com.yearis.e_commerce.mapper.ReviewMapper;
+import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.review.seller.SellerReviewRequest;
 import com.yearis.e_commerce.payload.review.seller.SellerReviewResponse;
 import com.yearis.e_commerce.repository.review.seller.SellerReviewRepository;
@@ -17,13 +19,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -33,48 +32,14 @@ public class SellerReviewServiceImpl implements SellerReviewService {
     private final UserRepository userRepository;
     private final SellerRepository sellerRepository;
     private final SellerReviewRepository sellerReviewRepository;
-
-    private User currentUser() {
-
-        String email = Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getName();
-
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-    }
-
-    // --- Mappers ---
-    private SellerReviewResponse mapToResponse(SellerReview review) {
-
-        SellerReviewResponse response = new SellerReviewResponse();
-        response.setId(review.getId());
-        response.setSellerId(review.getSeller().getId());
-        response.setSellerName(review.getSeller().getStoreName());
-        response.setServiceRating(review.getServiceRating());
-        response.setDeliveryRating(review.getDeliveryRating());
-        response.setPackagingRating(review.getPackagingRating());
-        response.setProductAccuracyRating(review.getProductAccuracyRating());
-        response.setOverallRating(review.getOverallRating());
-
-        return response;
-    }
-
-    private SellerReview mapToEntity(SellerReviewRequest reviewRequest) {
-
-        SellerReview review = new SellerReview();
-        review.setServiceRating(reviewRequest.getServiceRating());
-        review.setDeliveryRating(reviewRequest.getDeliveryRating());
-        review.setPackagingRating(reviewRequest.getPackagingRating());
-        review.setProductAccuracyRating(reviewRequest.getProductAccuracyRating());
-        review.calculateOverallRating();
-
-        return review;
-    }
+    private final ReviewMapper reviewMapper;
+    private final Utils utils;
 
     @Override
     @Transactional
     public SellerReviewResponse reviewSeller(Long sellerId, SellerReviewRequest reviewRequest) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         Seller seller = sellerRepository.findById(sellerId)
                 .orElseThrow(() -> new SellerNotFoundException("Seller not found"));
@@ -85,7 +50,7 @@ public class SellerReviewServiceImpl implements SellerReviewService {
         }
 
         // add user and seller to review
-        SellerReview review = mapToEntity(reviewRequest);
+        SellerReview review = reviewMapper.toSellerReviewEntity(reviewRequest);
         review.setUser(currentUser);
         review.setSeller(seller);
 
@@ -101,7 +66,7 @@ public class SellerReviewServiceImpl implements SellerReviewService {
         userRepository.save(currentUser);
         sellerRepository.save(seller);
 
-        return mapToResponse(savedReview);
+        return reviewMapper.toSellerReviewResponse(savedReview);
     }
 
     @Override
@@ -110,7 +75,7 @@ public class SellerReviewServiceImpl implements SellerReviewService {
         SellerReview review = sellerReviewRepository.findByIdAndSellerId(reviewId, sellerId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
 
-        return mapToResponse(review);
+        return reviewMapper.toSellerReviewResponse(review);
     }
 
     @Override
@@ -123,7 +88,7 @@ public class SellerReviewServiceImpl implements SellerReviewService {
         Page<SellerReview> reviewPage = sellerReviewRepository.findBySellerId(sellerId, pageable);
 
         return reviewPage.getContent().stream()
-                .map(review -> mapToResponse(review))
+                .map(reviewMapper::toSellerReviewResponse)
                 .toList();
     }
 
@@ -131,7 +96,7 @@ public class SellerReviewServiceImpl implements SellerReviewService {
     @Transactional
     public SellerReviewResponse updateSellerReview(Long sellerId, Long reviewId, SellerReviewRequest reviewRequest) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // we check if user has already reviewed seller or not
         SellerReview review = sellerReviewRepository.findById(reviewId)
@@ -184,14 +149,14 @@ public class SellerReviewServiceImpl implements SellerReviewService {
         review.getSeller().calculateAverageRating();
         sellerRepository.save(currentUser.getSeller());
 
-        return mapToResponse(sellerReviewRepository.save(review));
+        return reviewMapper.toSellerReviewResponse(sellerReviewRepository.save(review));
     }
 
     @Override
     @Transactional
     public void deleteSellerReview(Long sellerId, Long reviewId) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         // we check if user has already reviewed seller or not
         SellerReview review = sellerReviewRepository.findById(reviewId)

@@ -7,6 +7,8 @@ import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.ProductNotFoundException;
 import com.yearis.e_commerce.exception.ResourceAlreadyExistsException;
 import com.yearis.e_commerce.exception.ReviewNotFoundException;
+import com.yearis.e_commerce.mapper.ReviewMapper;
+import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.review.product.ProductReviewRequest;
 import com.yearis.e_commerce.payload.review.product.ProductReviewResponse;
 import com.yearis.e_commerce.repository.order.OrderRepository;
@@ -18,13 +20,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -36,45 +35,14 @@ public class ProductReviewServiceImpl implements ProductReviewService {
     private final ProductRepository productRepository;
     private final ProductReviewRepository productReviewRepository;
     private final OrderRepository orderRepository;
-
-    private User currentUser() {
-
-        String email = Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getName();
-
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-    }
-
-    // --- Mappers ---
-    private ProductReviewResponse mapToResponse(ProductReview review) {
-
-        ProductReviewResponse response = new ProductReviewResponse();
-        response.setId(review.getId());
-        response.setProductId(review.getProduct().getId());
-        response.setProductName(review.getProduct().getName());
-        response.setRating(review.getRating());
-        response.setComment(review.getComment());
-        response.setHelpfulCounter(review.getHelpfulCounter());
-        response.setVerifiedPurchase(review.getVerifiedPurchase());
-
-        return response;
-    }
-
-    private ProductReview mapToEntity(ProductReviewRequest request) {
-
-        ProductReview review = new ProductReview();
-        review.setRating(request.getRating());
-        review.setComment(request.getComment());
-
-        return review;
-    }
-
+    private final ReviewMapper reviewMapper;
+    private final Utils utils;
 
     @Override
     @Transactional
     public ProductReviewResponse reviewProduct(Long productId, ProductReviewRequest reviewRequest) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Product not found"));
@@ -84,7 +52,7 @@ public class ProductReviewServiceImpl implements ProductReviewService {
             throw new ResourceAlreadyExistsException("Review already exists");
         }
 
-        ProductReview review = mapToEntity(reviewRequest);
+        ProductReview review = reviewMapper.toProductReviewEntity(reviewRequest);
         review.setUser(currentUser);
         review.setProduct(product);
 
@@ -102,14 +70,14 @@ public class ProductReviewServiceImpl implements ProductReviewService {
         userRepository.save(currentUser);
         productRepository.save(product);
 
-        return mapToResponse(savedReview);
+        return reviewMapper.toProductReviewResponse(savedReview);
     }
 
     @Override
     @Transactional
     public ProductReviewResponse markReviewAsHelpful(Long productId, Long reviewId) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
@@ -128,7 +96,7 @@ public class ProductReviewServiceImpl implements ProductReviewService {
 
         ProductReview savedReview = productReviewRepository.save(review);
 
-        return mapToResponse(savedReview);
+        return reviewMapper.toProductReviewResponse(savedReview);
     }
 
     @Override
@@ -137,7 +105,7 @@ public class ProductReviewServiceImpl implements ProductReviewService {
         ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
 
-        return mapToResponse(review);
+        return reviewMapper.toProductReviewResponse(review);
     }
 
     @Override
@@ -150,7 +118,7 @@ public class ProductReviewServiceImpl implements ProductReviewService {
         Page<ProductReview> reviewPage = productReviewRepository.findByProductId(productId, pageable);
 
         return reviewPage.getContent().stream()
-                .map(review -> mapToResponse(review))
+                .map(reviewMapper::toProductReviewResponse)
                 .toList();
     }
 
@@ -158,7 +126,7 @@ public class ProductReviewServiceImpl implements ProductReviewService {
     @Transactional
     public ProductReviewResponse updateProductReview(Long productId, Long reviewId, ProductReviewRequest reviewRequest) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
@@ -191,14 +159,14 @@ public class ProductReviewServiceImpl implements ProductReviewService {
         review.getProduct().calculateAverageRating();
         productRepository.save(review.getProduct());
 
-        return mapToResponse(productReviewRepository.save(review));
+        return reviewMapper.toProductReviewResponse(productReviewRepository.save(review));
     }
 
     @Override
     @Transactional
     public void deleteProductReview(Long productId, Long reviewId) {
 
-        User currentUser = currentUser();
+        User currentUser = utils.currentUser();
 
         ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
