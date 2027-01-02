@@ -51,3 +51,23 @@ CREATE TABLE IF NOT EXISTS sellers (
     REFERENCES users(id)
     ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS user_addresses (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    label VARCHAR(100) NOT NULL,
+    recipient_name VARCHAR(255) NOT NULL,
+    phone_number VARCHAR(20) NOT NULL,
+    address_line1 VARCHAR(255) NOT NULL,
+    address_line2 VARCHAR(255),
+    landmark VARCHAR(255),
+    city VARCHAR(255) NOT NULL,
+    state VARCHAR(255) NOT NULL,
+    country VARCHAR(255) NOT NULL,
+    zip_code VARCHAR(50) NOT NULL,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    user_id BIGINT NOT NULL,
+
+    FOREIGN KEY (user_id)
+    REFERENCES users(id)
+    ON DELETE CASCADE
+) AUTO_INCREMENT = 10001;

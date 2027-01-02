@@ -1,5 +1,6 @@
 package com.yearis.e_commerce.service.order;
 
+import com.yearis.e_commerce.payload.order.BuyNowRequest;
 import com.yearis.e_commerce.payload.order.OrderRequest;
 import com.yearis.e_commerce.payload.order.OrderResponse;
 
@@ -7,7 +8,9 @@ import java.util.List;
 
 public interface OrderService {
 
-    OrderResponse placeOrder(OrderRequest orderRequest);
+    OrderResponse checkout(OrderRequest orderRequest);
+
+    OrderResponse buyNow(BuyNowRequest buyNowRequest);
 
     OrderResponse getOrderById(Long orderId);
 

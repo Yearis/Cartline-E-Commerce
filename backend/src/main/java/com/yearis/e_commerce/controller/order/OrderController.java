@@ -1,5 +1,6 @@
 package com.yearis.e_commerce.controller.order;
 
+import com.yearis.e_commerce.payload.order.BuyNowRequest;
 import com.yearis.e_commerce.payload.order.OrderRequest;
 import com.yearis.e_commerce.payload.order.OrderResponse;
 import com.yearis.e_commerce.service.order.OrderService;
@@ -24,12 +25,22 @@ public class OrderController {
 
     private final OrderService orderService;
 
-    @Operation(summary = "Placing an order", description = "Placing an order for the items in user's cart")
-    @PostMapping("/place")
-    public ResponseEntity<OrderResponse> placeOrder(
-            @Parameter(description = "payload to place an order") @Valid @RequestBody OrderRequest orderRequest) {
+    @Operation(summary = "Checkout Cart", description = "Place an order for the items in user's cart")
+    @PostMapping("/checkout")
+    public ResponseEntity<OrderResponse> checkout(
+            @Parameter(description = "payload to checkout") @Valid @RequestBody OrderRequest orderRequest) {
 
-        OrderResponse response = orderService.placeOrder(orderRequest);
+        OrderResponse response = orderService.checkout(orderRequest);
+
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+
+    @Operation(summary = "Buy Now", description = "Express checkout for a single SKU without modifying the cart")
+    @PostMapping("/buy-now")
+    public ResponseEntity<OrderResponse> buyNow(
+            @Parameter(description = "payload for single-item express checkout") @Valid @RequestBody BuyNowRequest buyNowRequest) {
+
+        OrderResponse response = orderService.buyNow(buyNowRequest);
 
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
