@@ -54,6 +54,8 @@ public class SecurityConfig {
 
                         // public things that dont require login
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/catalogs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/skus/search", "/api/skus/catalog/**", "/api/skus/{skuId}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/{productId}/reviews/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/sellers/**").permitAll()

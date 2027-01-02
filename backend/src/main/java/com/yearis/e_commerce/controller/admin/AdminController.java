@@ -2,6 +2,7 @@ package com.yearis.e_commerce.controller.admin;
 
 import com.yearis.e_commerce.enums.SellerStatus;
 import com.yearis.e_commerce.payload.seller.SellerResponse;
+import com.yearis.e_commerce.schedular.SearchSyncWorker;
 import com.yearis.e_commerce.service.admin.AdminService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,6 +23,15 @@ import java.util.List;
 public class AdminController {
 
     private final AdminService adminService;
+    private final SearchSyncWorker searchSyncWorker;
+
+    @Operation(summary = "Reindex Search", description = "Trigger full Meilisearch reconciliation from MySQL + MongoDB")
+    @PostMapping("/search/reindex")
+    public ResponseEntity<String> reindexSearch() {
+        searchSyncWorker.reconcileCatalogSearchIndex();
+        
+        return ResponseEntity.ok("Search index reconciliation completed.");
+    }
 
     @Operation(summary = "Get Sellers by Status", description = "Find sellers by their status")
     @GetMapping("/sellers")

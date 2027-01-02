@@ -17,6 +17,8 @@ public interface ProductSkuRepository extends JpaRepository<ProductSku, Long> {
 
     List<ProductSku> findByCatalogId(String catalogId);
 
+    List<ProductSku> findByCatalogIdAndVariantId(String catalogId, String variantId);
+
     List<ProductSku> findBySellerId(Long sellerId);
 
     Optional<ProductSku> findBySellerIdAndVariantId(Long sellerId, String variantId);
@@ -24,4 +26,8 @@ public interface ProductSkuRepository extends JpaRepository<ProductSku, Long> {
     boolean existsBySellerIdAndVariantId(Long sellerId, String variantId);
 
     boolean existsBySkuCode(String skuCode);
+
+    long countByCatalogIdAndStatus(String catalogId, ProductStatus status);
+
+    long countBySellerId(Long sellerId);
 }
