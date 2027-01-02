@@ -172,10 +172,20 @@ public class SearchSyncWorker {
                 .discountedPrice(calculateDiscountedPrice(sku.getPrice(), sku.getDiscount()))
                 .inStock(sku.getInventory() > 0)
                 .shippingDays(sku.getShippingDays())
-                .averageRating(catalog.getAverageRating())
+                .salesCount(sku.getSalesCount())
+                .averageRating(calculateCombinedRating(catalog.getAverageRating(), sku.getSeller().getAverageRating()))
                 .version(sku.getVersion())
                 .updatedAt(sku.getUpdatedAt())
                 .build();
+    }
+
+    private Double calculateCombinedRating(Double catalogRating, Double sellerRating) {
+        double c = catalogRating != null ? catalogRating : 0.0;
+        double s = sellerRating != null ? sellerRating : 0.0;
+        if (c > 0 && s > 0) {
+            return Math.round((c * 0.70 + s * 0.30) * 100.0) / 100.0;
+        }
+        return c > 0 ? c : s;
     }
 
     private BigDecimal calculateDiscountedPrice(BigDecimal price, BigDecimal discount) {

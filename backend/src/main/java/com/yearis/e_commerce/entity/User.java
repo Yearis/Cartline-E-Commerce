@@ -73,8 +73,4 @@ public class User {
     // 1 user -> many seller review
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SellerReview> sellerReviews = new ArrayList<>();
-
-    // 1 user -> many product review
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ProductReview> productReviews = new ArrayList<>();
 }

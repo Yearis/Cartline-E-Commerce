@@ -51,6 +51,9 @@ public class ProductSku {
     @Column(name = "shipping_days", nullable = false)
     private int shippingDays = 3;
 
+    @Column(name = "sales_count", nullable = false)
+    private long salesCount = 0L;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private ProductStatus status = ProductStatus.ACTIVE;

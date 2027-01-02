@@ -138,6 +138,7 @@ public class SearchServiceImpl implements SearchService {
             case "price_asc" -> new String[]{"discountedPrice:asc"};
             case "price_desc" -> new String[]{"discountedPrice:desc"};
             case "rating" -> new String[]{"averageRating:desc"};
+            case "best_selling" -> new String[]{"salesCount:desc"};
             case "newest" -> new String[]{"updatedAt:desc"};
             default -> null;
         };

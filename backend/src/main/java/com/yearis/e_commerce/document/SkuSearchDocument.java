@@ -48,6 +48,8 @@ public class SkuSearchDocument {
 
     private int shippingDays;
 
+    private long salesCount;
+
     private Double averageRating;
 
     private Long version;

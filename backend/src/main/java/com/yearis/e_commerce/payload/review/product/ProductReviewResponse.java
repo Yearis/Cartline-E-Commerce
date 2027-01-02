@@ -2,14 +2,20 @@ package com.yearis.e_commerce.payload.review.product;
 
 import lombok.Data;
 
+import java.time.Instant;
+
 @Data
 public class ProductReviewResponse {
 
-    private Long id;
+    private String id;
 
-    private Long productId;
+    private Long skuId;
 
-    private String productName;
+    private String catalogId;
+
+    private String variantId;
+
+    private String reviewerName;
 
     private Integer rating;
 
@@ -18,4 +24,6 @@ public class ProductReviewResponse {
     private Long helpfulCounter = 0L;
 
     private Boolean verifiedPurchase;
+
+    private Instant createdAt;
 }

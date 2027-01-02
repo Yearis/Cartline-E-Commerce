@@ -1,20 +1,23 @@
 package com.yearis.e_commerce.service.review.product;
 
-import com.yearis.e_commerce.entity.Product;
-import com.yearis.e_commerce.entity.ProductReview;
+import com.yearis.e_commerce.document.Catalog;
+import com.yearis.e_commerce.document.ProductReview;
+import com.yearis.e_commerce.entity.OutboxEvent;
+import com.yearis.e_commerce.entity.ProductSku;
 import com.yearis.e_commerce.entity.User;
 import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.ProductNotFoundException;
 import com.yearis.e_commerce.exception.ResourceAlreadyExistsException;
 import com.yearis.e_commerce.exception.ReviewNotFoundException;
 import com.yearis.e_commerce.mapper.ReviewMapper;
-import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.review.product.ProductReviewRequest;
 import com.yearis.e_commerce.payload.review.product.ProductReviewResponse;
+import com.yearis.e_commerce.repository.catalog.CatalogRepository;
 import com.yearis.e_commerce.repository.order.OrderRepository;
-import com.yearis.e_commerce.repository.product.ProductRepository;
+import com.yearis.e_commerce.repository.outbox.OutboxEventRepository;
+import com.yearis.e_commerce.repository.product.ProductSkuRepository;
 import com.yearis.e_commerce.repository.review.product.ProductReviewRepository;
-import com.yearis.e_commerce.repository.user.UserRepository;
+import com.yearis.e_commerce.security.Utils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -31,92 +34,83 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class ProductReviewServiceImpl implements ProductReviewService {
 
-    private final UserRepository userRepository;
-    private final ProductRepository productRepository;
+    private final ProductSkuRepository productSkuRepository;
+    private final CatalogRepository catalogRepository;
     private final ProductReviewRepository productReviewRepository;
     private final OrderRepository orderRepository;
+    private final OutboxEventRepository outboxEventRepository;
     private final ReviewMapper reviewMapper;
     private final Utils utils;
 
     @Override
     @Transactional
-    public ProductReviewResponse reviewProduct(Long productId, ProductReviewRequest reviewRequest) {
-
+    public ProductReviewResponse reviewSku(Long skuId, ProductReviewRequest reviewRequest) {
         User currentUser = utils.currentUser();
 
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new ProductNotFoundException("Product not found"));
+        ProductSku sku = productSkuRepository.findById(skuId)
+                .orElseThrow(() -> new ProductNotFoundException("SKU not found with id: " + skuId));
 
-        // we check if user has already reviewed the product or not
-        if (productReviewRepository.existsByUserIdAndProductId(currentUser.getId(), productId)) {
-            throw new ResourceAlreadyExistsException("Review already exists");
+        if (!orderRepository.existsByUserIdAndSkuId(currentUser.getId(), skuId)) {
+            throw new ActionNotAllowedException("Only verified purchasers can review this SKU.");
+        }
+
+        if (productReviewRepository.existsByUserIdAndSkuId(currentUser.getId(), skuId)) {
+            throw new ResourceAlreadyExistsException("Review already exists for this SKU.");
         }
 
         ProductReview review = reviewMapper.toProductReviewEntity(reviewRequest);
-        review.setUser(currentUser);
-        review.setProduct(product);
-
-        // now we check if user has even bought the product or not
-        boolean hasPurchased = orderRepository.existsByUserIdAndProductId(currentUser.getId(), productId);
-        review.setVerifiedPurchase(hasPurchased);
-
-        currentUser.getProductReviews().add(review);
-
-        product.getReviews().add(review);
-        product.calculateAverageRating();
+        review.setSkuId(skuId);
+        review.setCatalogId(sku.getCatalogId());
+        review.setVariantId(sku.getVariantId());
+        review.setUserId(currentUser.getId());
+        review.setReviewerName(currentUser.getFirstName() + " " + currentUser.getLastName());
+        review.setVerifiedPurchase(true);
 
         ProductReview savedReview = productReviewRepository.save(review);
-
-        userRepository.save(currentUser);
-        productRepository.save(product);
+        recalculateCatalogRating(sku.getCatalogId());
 
         return reviewMapper.toProductReviewResponse(savedReview);
     }
 
     @Override
-    @Transactional
-    public ProductReviewResponse markReviewAsHelpful(Long productId, Long reviewId) {
-
+    public ProductReviewResponse markReviewAsHelpful(Long skuId, String reviewId) {
         User currentUser = utils.currentUser();
 
-        ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
+        ProductReview review = productReviewRepository.findByIdAndSkuId(reviewId, skuId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
 
         Set<Long> helpfulUsers = review.getHelpfulUserIds();
-
         if (helpfulUsers.contains(currentUser.getId())) {
-            // if user has voted helpful already 2nd click means unlike
             helpfulUsers.remove(currentUser.getId());
-            review.setHelpfulCounter((long) helpfulUsers.size());
         } else {
-            // if user has not voted then it likes
             helpfulUsers.add(currentUser.getId());
-            review.setHelpfulCounter((long) helpfulUsers.size());
         }
+        review.setHelpfulCounter((long) helpfulUsers.size());
 
         ProductReview savedReview = productReviewRepository.save(review);
-
         return reviewMapper.toProductReviewResponse(savedReview);
     }
 
     @Override
-    public ProductReviewResponse getProductReview(Long reviewId, Long productId) {
-
-        ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
+    public ProductReviewResponse getSkuReview(Long skuId, String reviewId) {
+        ProductReview review = productReviewRepository.findByIdAndSkuId(reviewId, skuId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
-
         return reviewMapper.toProductReviewResponse(review);
     }
 
     @Override
-    public List<ProductReviewResponse> getProductReviews(Long productId, int pageNo, int pageSize) {
+    public List<ProductReviewResponse> getSkuReviews(Long skuId, int pageNo, int pageSize) {
+        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by("helpfulCounter", "rating").descending());
+        Page<ProductReview> reviewPage = productReviewRepository.findBySkuId(skuId, pageable);
+        return reviewPage.getContent().stream()
+                .map(reviewMapper::toProductReviewResponse)
+                .toList();
+    }
 
-        Sort sort = Sort.by("rating").descending();
-
-        Pageable pageable = PageRequest.of(pageNo, pageSize, sort);
-
-        Page<ProductReview> reviewPage = productReviewRepository.findByProductId(productId, pageable);
-
+    @Override
+    public List<ProductReviewResponse> getCatalogReviews(String catalogId, int pageNo, int pageSize) {
+        Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by("helpfulCounter", "rating").descending());
+        Page<ProductReview> reviewPage = productReviewRepository.findByCatalogId(catalogId, pageable);
         return reviewPage.getContent().stream()
                 .map(reviewMapper::toProductReviewResponse)
                 .toList();
@@ -124,66 +118,75 @@ public class ProductReviewServiceImpl implements ProductReviewService {
 
     @Override
     @Transactional
-    public ProductReviewResponse updateProductReview(Long productId, Long reviewId, ProductReviewRequest reviewRequest) {
-
+    public ProductReviewResponse updateSkuReview(Long skuId, String reviewId, ProductReviewRequest reviewRequest) {
         User currentUser = utils.currentUser();
 
-        ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
+        ProductReview review = productReviewRepository.findByIdAndSkuId(reviewId, skuId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
 
-        if (!review.getUser().getId().equals(currentUser.getId()) ||
-                !review.getProduct().getId().equals(productId)) {
+        if (!review.getUserId().equals(currentUser.getId())) {
             throw new ActionNotAllowedException("You are not authorized to update this review");
         }
 
-        // now we check what field user has sent to update
-
-        // if its rating
         if (reviewRequest.getRating() != null) {
-
-            // if rating is not equal to its previous rating we update
-            if (!reviewRequest.getRating().equals(review.getRating())) {
-                review.setRating(reviewRequest.getRating());
-            }
+            review.setRating(reviewRequest.getRating());
         }
-
-        // if its comment
         if (reviewRequest.getComment() != null) {
-
-            // if comment is not equal to its previous comment we update
-            if (!reviewRequest.getComment().equals(review.getComment())) {
-                review.setComment(reviewRequest.getComment());
-            }
+            review.setComment(reviewRequest.getComment());
         }
 
-        review.getProduct().calculateAverageRating();
-        productRepository.save(review.getProduct());
+        ProductReview saved = productReviewRepository.save(review);
+        recalculateCatalogRating(review.getCatalogId());
 
-        return reviewMapper.toProductReviewResponse(productReviewRepository.save(review));
+        return reviewMapper.toProductReviewResponse(saved);
     }
 
     @Override
     @Transactional
-    public void deleteProductReview(Long productId, Long reviewId) {
-
+    public void deleteSkuReview(Long skuId, String reviewId) {
         User currentUser = utils.currentUser();
 
-        ProductReview review = productReviewRepository.findByIdAndProductId(reviewId, productId)
+        ProductReview review = productReviewRepository.findByIdAndSkuId(reviewId, skuId)
                 .orElseThrow(() -> new ReviewNotFoundException("Review not found"));
 
-        if (!review.getUser().getId().equals(currentUser.getId()) ||
-                !review.getProduct().getId().equals(productId)) {
+        if (!review.getUserId().equals(currentUser.getId())) {
             throw new ActionNotAllowedException("You are not authorized to delete this review");
         }
 
-        Product product = review.getProduct();
-        product.getReviews().remove(review);
-        product.calculateAverageRating();
-        productRepository.save(product);
-
-        currentUser.getProductReviews().remove(review);
-        userRepository.save(currentUser);
-
+        String catalogId = review.getCatalogId();
         productReviewRepository.delete(review);
+        recalculateCatalogRating(catalogId);
+    }
+
+    private void recalculateCatalogRating(String catalogId) {
+        Catalog catalog = catalogRepository.findById(catalogId).orElse(null);
+        if (catalog == null) {
+            return;
+        }
+
+        List<ProductReview> reviews = productReviewRepository.findByCatalogId(catalogId);
+        if (reviews.isEmpty()) {
+            catalog.setAverageRating(0.0);
+            catalog.setReviewCount(0L);
+        } else {
+            double weightedSum = 0.0;
+            double totalWeight = 0.0;
+            for (ProductReview r : reviews) {
+                double weight = Boolean.TRUE.equals(r.getVerifiedPurchase()) ? 1.5 : 1.0;
+                weightedSum += r.getRating() * weight;
+                totalWeight += weight;
+            }
+            double avg = Math.round((weightedSum / totalWeight) * 100.0) / 100.0;
+            catalog.setAverageRating(avg);
+            catalog.setReviewCount((long) reviews.size());
+        }
+
+        catalogRepository.save(catalog);
+
+        OutboxEvent event = new OutboxEvent();
+        event.setAggregateType("CATALOG");
+        event.setAggregateId(catalogId);
+        event.setEventType("CATALOG_UPDATED");
+        outboxEventRepository.save(event);
     }
 }

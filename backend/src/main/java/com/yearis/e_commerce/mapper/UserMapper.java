@@ -33,7 +33,6 @@ public interface UserMapper {
     @Mapping(target = "roles", ignore = true)
     @Mapping(target = "seller", ignore = true)
     @Mapping(target = "sellerReviews", ignore = true)
-    @Mapping(target = "productReviews", ignore = true)
     void updateEntityFromRequest(UserUpdateRequest request, @MappingTarget User user);
 
     default Set<String> mapRoles(Set<Role> roles) {

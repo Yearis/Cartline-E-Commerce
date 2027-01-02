@@ -173,6 +173,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
         }
         
         sku.setInventory(newStock);
+        sku.setSalesCount(sku.getSalesCount() + quantity);
         
         if (newStock == 0) {
             sku.setStatus(ProductStatus.OUT_OF_STOCK);
@@ -193,6 +194,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
         int newStock = sku.getInventory() + quantity;
         
         sku.setInventory(newStock);
+        sku.setSalesCount(Math.max(0L, sku.getSalesCount() - quantity));
         
         if (sku.getStatus() == ProductStatus.OUT_OF_STOCK && newStock > 0) {
             sku.setStatus(ProductStatus.ACTIVE);

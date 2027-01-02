@@ -78,7 +78,7 @@ public class MeiliSearchConfig {
                 });
 
                 settings.setSortableAttributes(new String[]{
-                        "discountedPrice", "averageRating", "updatedAt"
+                        "discountedPrice", "averageRating", "salesCount", "updatedAt"
                 });
 
                 index.updateSettings(settings);

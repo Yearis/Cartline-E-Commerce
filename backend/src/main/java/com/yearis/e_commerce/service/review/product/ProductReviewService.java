@@ -7,15 +7,17 @@ import java.util.List;
 
 public interface ProductReviewService {
 
-    ProductReviewResponse reviewProduct(Long productId, ProductReviewRequest reviewRequest);
+    ProductReviewResponse reviewSku(Long skuId, ProductReviewRequest reviewRequest);
 
-    ProductReviewResponse markReviewAsHelpful(Long productId, Long reviewId);
+    ProductReviewResponse markReviewAsHelpful(Long skuId, String reviewId);
 
-    ProductReviewResponse getProductReview(Long reviewId, Long productId);
+    ProductReviewResponse getSkuReview(Long skuId, String reviewId);
 
-    List<ProductReviewResponse> getProductReviews(Long productId, int pageNo, int pageSize);
+    List<ProductReviewResponse> getSkuReviews(Long skuId, int pageNo, int pageSize);
 
-    ProductReviewResponse updateProductReview(Long productId, Long reviewId, ProductReviewRequest reviewRequest);
+    List<ProductReviewResponse> getCatalogReviews(String catalogId, int pageNo, int pageSize);
 
-    void deleteProductReview(Long productId, Long reviewId);
+    ProductReviewResponse updateSkuReview(Long skuId, String reviewId, ProductReviewRequest reviewRequest);
+
+    void deleteSkuReview(Long skuId, String reviewId);
 }

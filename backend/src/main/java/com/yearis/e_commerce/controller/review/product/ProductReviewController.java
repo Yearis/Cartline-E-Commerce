@@ -15,84 +15,75 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@Tag(name = "Product Review REST API", description = "Operations related to product reviews")
+@Tag(name = "Product Review REST API", description = "Verified SKU reviews and ratings (MongoDB)")
 @RequiredArgsConstructor
 @RestController
-@RequestMapping("/api/products/{productId}/reviews")
+@RequestMapping("/api")
 public class ProductReviewController {
 
     private final ProductReviewService productReviewService;
 
-    @Operation(summary = "Add a Review", description = "User adds a review for a product")
+    @Operation(summary = "Add a Review", description = "Verified purchaser adds a review for a SKU")
     @PreAuthorize("hasRole('USER')")
-    @PostMapping
+    @PostMapping("/skus/{skuId}/reviews")
     public ResponseEntity<ProductReviewResponse> addReview(
-            @Parameter(description = "ID of the product") @PathVariable Long productId,
-            @Parameter(description = "Review payload") @Valid @RequestBody ProductReviewRequest request) {
-
-        ProductReviewResponse response = productReviewService.reviewProduct(productId, request);
-
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+            @Parameter(description = "ID of the SKU") @PathVariable Long skuId,
+            @Valid @RequestBody ProductReviewRequest request) {
+        return new ResponseEntity<>(productReviewService.reviewSku(skuId, request), HttpStatus.CREATED);
     }
 
-    @Operation(summary = "Get All Reviews", description = "Get reviews product")
-    @GetMapping
-    public ResponseEntity<List<ProductReviewResponse>> getProductReviews(
-            @Parameter(description = "ID of the product") @PathVariable Long productId,
-            @RequestParam(value = "pageNo", defaultValue = "0", required = false) int pageNo,
-            @RequestParam(value = "pageSize", defaultValue = "10", required = false) int pageSize) {
-
-        List<ProductReviewResponse> responses = productReviewService.getProductReviews(productId, pageNo, pageSize);
-
-        return new ResponseEntity<>(responses, HttpStatus.OK);
+    @Operation(summary = "Get SKU Reviews", description = "Get paginated reviews for a specific SKU")
+    @GetMapping("/skus/{skuId}/reviews")
+    public ResponseEntity<List<ProductReviewResponse>> getSkuReviews(
+            @PathVariable Long skuId,
+            @RequestParam(defaultValue = "0") int pageNo,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ResponseEntity.ok(productReviewService.getSkuReviews(skuId, pageNo, pageSize));
     }
 
-    @Operation(summary = "Get a Review by ID", description = "Get review by its ID")
-    // Public access
-    @GetMapping("/{reviewId}")
+    @Operation(summary = "Get Catalog Reviews", description = "Get paginated reviews across all SKUs of a catalog")
+    @GetMapping("/catalogs/{catalogId}/reviews")
+    public ResponseEntity<List<ProductReviewResponse>> getCatalogReviews(
+            @PathVariable String catalogId,
+            @RequestParam(defaultValue = "0") int pageNo,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ResponseEntity.ok(productReviewService.getCatalogReviews(catalogId, pageNo, pageSize));
+    }
+
+    @Operation(summary = "Get Review by ID")
+    @GetMapping("/skus/{skuId}/reviews/{reviewId}")
     public ResponseEntity<ProductReviewResponse> getReviewById(
-            @Parameter(description = "ID of the product") @PathVariable Long productId,
-            @Parameter(description = "ID of the review") @PathVariable Long reviewId) {
-
-        ProductReviewResponse response = productReviewService.getProductReview(reviewId, productId);
-
-        return new ResponseEntity<>(response, HttpStatus.OK);
+            @PathVariable Long skuId,
+            @PathVariable String reviewId) {
+        return ResponseEntity.ok(productReviewService.getSkuReview(skuId, reviewId));
     }
 
-    @Operation(summary = "Update Review", description = "Update an existing review")
+    @Operation(summary = "Update Review")
     @PreAuthorize("hasRole('USER')")
-    @PutMapping("/{reviewId}")
+    @PutMapping("/skus/{skuId}/reviews/{reviewId}")
     public ResponseEntity<ProductReviewResponse> updateReview(
-            @Parameter(description = "ID of the product") @PathVariable Long productId,
-            @Parameter(description = "ID of the review") @PathVariable Long reviewId,
-            @Parameter(description = "Updated details payload") @Valid @RequestBody ProductReviewRequest request) {
-
-        ProductReviewResponse response = productReviewService.updateProductReview(productId, reviewId, request);
-
-        return new ResponseEntity<>(response, HttpStatus.OK);
+            @PathVariable Long skuId,
+            @PathVariable String reviewId,
+            @Valid @RequestBody ProductReviewRequest request) {
+        return ResponseEntity.ok(productReviewService.updateSkuReview(skuId, reviewId, request));
     }
 
-    @Operation(summary = "Delete Review", description = "Delete an existing review")
+    @Operation(summary = "Delete Review")
     @PreAuthorize("hasRole('USER')")
-    @DeleteMapping("/{reviewId}")
+    @DeleteMapping("/skus/{skuId}/reviews/{reviewId}")
     public ResponseEntity<String> deleteReview(
-            @Parameter(description = "ID of the product") @PathVariable Long productId,
-            @Parameter(description = "ID of the review") @PathVariable Long reviewId) {
-
-        productReviewService.deleteProductReview(productId, reviewId);
-
-        return new ResponseEntity<>("Review deleted successfully.", HttpStatus.OK);
+            @PathVariable Long skuId,
+            @PathVariable String reviewId) {
+        productReviewService.deleteSkuReview(skuId, reviewId);
+        return ResponseEntity.ok("Review deleted successfully.");
     }
 
-    @Operation(summary = "Mark as Helpful", description = "Vote 'Helpful on a review")
+    @Operation(summary = "Mark as Helpful")
     @PreAuthorize("hasRole('USER')")
-    @PutMapping("/{reviewId}/helpful")
+    @PutMapping("/skus/{skuId}/reviews/{reviewId}/helpful")
     public ResponseEntity<ProductReviewResponse> markReviewAsHelpful(
-            @Parameter(description = "ID of the product") @PathVariable Long productId,
-            @Parameter(description = "ID of the review") @PathVariable Long reviewId) {
-
-        ProductReviewResponse response = productReviewService.markReviewAsHelpful(productId, reviewId);
-
-        return new ResponseEntity<>(response, HttpStatus.OK);
+            @PathVariable Long skuId,
+            @PathVariable String reviewId) {
+        return ResponseEntity.ok(productReviewService.markReviewAsHelpful(skuId, reviewId));
     }
 }

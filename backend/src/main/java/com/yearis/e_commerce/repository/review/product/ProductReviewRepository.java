@@ -1,18 +1,24 @@
 package com.yearis.e_commerce.repository.review.product;
 
-import com.yearis.e_commerce.entity.ProductReview;
+import com.yearis.e_commerce.document.ProductReview;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface ProductReviewRepository extends JpaRepository<ProductReview, Long> {
-    boolean existsByUserIdAndProductId(Long userId, Long productId);
+public interface ProductReviewRepository extends MongoRepository<ProductReview, String> {
 
-    Optional<ProductReview> findByIdAndProductId(Long reviewId, Long productId);
+    boolean existsByUserIdAndSkuId(Long userId, Long skuId);
 
-    Page<ProductReview> findByProductId(Long productId, Pageable pageable);
+    Optional<ProductReview> findByIdAndSkuId(String reviewId, Long skuId);
+
+    Page<ProductReview> findBySkuId(Long skuId, Pageable pageable);
+
+    Page<ProductReview> findByCatalogId(String catalogId, Pageable pageable);
+
+    List<ProductReview> findByCatalogId(String catalogId);
 }
