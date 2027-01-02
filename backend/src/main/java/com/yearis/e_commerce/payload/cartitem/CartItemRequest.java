@@ -7,8 +7,8 @@ import lombok.Data;
 @Data
 public class CartItemRequest {
 
-    @NotNull(message = "Product ID is required")
-    private Long productId;
+    @NotNull(message = "SKU ID is required")
+    private Long skuId;
 
     @Min(value = 1, message = "Quantity must be at least 1")
     private int quantity;

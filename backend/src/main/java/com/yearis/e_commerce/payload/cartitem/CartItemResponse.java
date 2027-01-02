@@ -1,6 +1,6 @@
 package com.yearis.e_commerce.payload.cartitem;
 
-import com.yearis.e_commerce.payload.product.ProductResponseSummary;
+import com.yearis.e_commerce.payload.sku.ProductSkuResponse;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -16,5 +16,5 @@ public class CartItemResponse {
 
     private BigDecimal totalPrice;
 
-    private ProductResponseSummary product;
+    private ProductSkuResponse sku;
 }

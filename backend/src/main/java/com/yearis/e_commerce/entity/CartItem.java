@@ -32,11 +32,10 @@ public class CartItem {
 
     // Relationships:
 
-    // each item is a product
-    // Many items(no. of items) -> 1 product
+    // each item is a sku
     @ManyToOne
-    @JoinColumn(name = "product_id")
-    private Product product;
+    @JoinColumn(name = "sku_id")
+    private ProductSku sku;
 
     // Many items -> 1 cart
     @ManyToOne(fetch = FetchType.LAZY)

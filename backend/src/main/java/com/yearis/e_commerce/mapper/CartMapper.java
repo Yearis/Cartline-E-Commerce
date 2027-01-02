@@ -7,7 +7,7 @@ import com.yearis.e_commerce.payload.cartitem.CartItemResponse;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-@Mapper(componentModel = "spring", uses = { ProductMapper.class })
+@Mapper(componentModel = "spring", uses = { ProductSkuMapper.class })
 public interface CartMapper {
 
     @Mapping(target = "items", source = "cartItems")

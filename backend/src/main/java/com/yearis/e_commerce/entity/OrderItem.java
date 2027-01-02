@@ -1,5 +1,6 @@
 package com.yearis.e_commerce.entity;
 
+import com.yearis.e_commerce.enums.OrderStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -30,20 +31,45 @@ public class OrderItem {
     @Column(name = "total_price", nullable = false)
     private BigDecimal totalPrice;
 
+    @Column(name = "seller_id", nullable = false)
+    private Long sellerId;
+
+    @Column(name = "product_name", nullable = false)
+    private String productName;
+
+    @Column(name = "brand", nullable = false)
+    private String brand;
+
+    @Column(name = "sku_code", nullable = false)
+    private String skuCode;
+
+    @Column(name = "discount")
+    private BigDecimal discount;
+
+    @Column(name = "thumbnail_url")
+    private String thumbnailUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_status", nullable = false)
+    private OrderStatus itemStatus = OrderStatus.PROCESSING;
+
+    @Column(name = "tracking_number")
+    private String trackingNumber;
+
+    @Column(name = "carrier")
+    private String carrier;
+
     // Relationships:
 
-    // Many items -> 1 product (e.g. 3 Apple Watch -> Apple Watch)
-    @ManyToOne
-    @JoinColumn(name = "product_id")
-    private Product product;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sku_id")
+    private ProductSku sku;
 
-    // Many items -> 1 order
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id")
     private Order order;
 
     public void setTotalPrice() {
-
         // we will set our unit price as our discounted price
         this.totalPrice = this.unitPrice.multiply(new BigDecimal(quantity));
     }

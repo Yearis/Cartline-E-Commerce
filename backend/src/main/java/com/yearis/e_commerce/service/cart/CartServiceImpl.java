@@ -2,8 +2,10 @@ package com.yearis.e_commerce.service.cart;
 
 import com.yearis.e_commerce.entity.Cart;
 import com.yearis.e_commerce.entity.CartItem;
-import com.yearis.e_commerce.entity.Product;
+import com.yearis.e_commerce.entity.ProductSku;
 import com.yearis.e_commerce.entity.User;
+import com.yearis.e_commerce.enums.ProductStatus;
+import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.CartItemNotFoundException;
 import com.yearis.e_commerce.exception.InventoryException;
 import com.yearis.e_commerce.exception.ProductNotFoundException;
@@ -12,7 +14,7 @@ import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.cart.CartResponse;
 import com.yearis.e_commerce.payload.cartitem.CartItemRequest;
 import com.yearis.e_commerce.repository.cart.CartRepository;
-import com.yearis.e_commerce.repository.product.ProductRepository;
+import com.yearis.e_commerce.repository.product.ProductSkuRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +28,7 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class CartServiceImpl implements CartService {
 
-    private final ProductRepository productRepository;
+    private final ProductSkuRepository productSkuRepository;
     private final CartRepository cartRepository;
     private final CartMapper cartMapper;
     private final Utils utils;
@@ -40,19 +42,17 @@ public class CartServiceImpl implements CartService {
         cart.setTotalAmount(totalCartAmount);
     }
 
-    private BigDecimal calculateDiscountedPrice(Product product) {
+    private BigDecimal calculateDiscountedPrice(ProductSku sku) {
 
-        // we take the product's discount and calculate the unit price for 1
-        if (product.getDiscount() != null && product.getDiscount().compareTo(BigDecimal.ZERO) > 0) {
+        if (sku.getDiscount() != null && sku.getDiscount().compareTo(BigDecimal.ZERO) > 0) {
 
-            BigDecimal discountAmount = product.getPrice()
-                    .multiply(product.getDiscount())
+            BigDecimal discountAmount = sku.getPrice()
+                    .multiply(sku.getDiscount())
                     .divide(new BigDecimal("100"), RoundingMode.HALF_UP);
 
-            return product.getPrice().subtract(discountAmount);
+            return sku.getPrice().subtract(discountAmount);
         }
-        // or else it's the original price
-        return product.getPrice();
+        return sku.getPrice();
     }
 
     @Override
@@ -65,21 +65,23 @@ public class CartServiceImpl implements CartService {
         // now we can directly get the cart rather than using repository for it
         Cart userCart = currentUser.getCart();
 
-        // we need to check if the product to be added exists or not
-        Product product = productRepository.findById(cartItem.getProductId())
-                .orElseThrow(() -> new ProductNotFoundException("Product with ID " + cartItem.getProductId() + " not found"));
+        // we need to check if the SKU to be added exists and is active
+        ProductSku sku = productSkuRepository.findById(cartItem.getSkuId())
+                .orElseThrow(() -> new ProductNotFoundException("SKU with ID " + cartItem.getSkuId() + " not found"));
 
-        // now we check if the product's inventory has sufficient stock or not
-        if (product.getInventory() < cartItem.getQuantity()) {
-
-            throw new InventoryException("Not enough inventory!!\nAvailable Stock: " + product.getInventory());
+        if (sku.getStatus() != ProductStatus.ACTIVE) {
+            throw new ActionNotAllowedException("This SKU is not available for purchase.");
         }
 
-        // now we check if the product is already in the cart or not
-        // if it is we just increase the quantity in cart
-        // we use optional as we don't know if it exists or not
+        // now we check if the SKU's inventory has sufficient stock or not
+        if (sku.getInventory() < cartItem.getQuantity()) {
+
+            throw new InventoryException("Not enough inventory!!\nAvailable Stock: " + sku.getInventory());
+        }
+
+        // now we check if the SKU is already in the cart or not
         Optional<CartItem> existingItem = userCart.getCartItems().stream()
-                .filter(item -> item.getProduct().getId().equals(product.getId()))
+                .filter(item -> item.getSku().getId().equals(sku.getId()))
                 .findAny();
 
         // now if existing item is there we simply update its quantity else we add it
@@ -89,9 +91,9 @@ public class CartServiceImpl implements CartService {
             int newQuantity = existingItem.get().getQuantity() + cartItem.getQuantity();
 
             // now we check if it doesn't exceed inventory
-            if (newQuantity > product.getInventory()) {
+            if (newQuantity > sku.getInventory()) {
 
-                throw new InventoryException("Cant add more!!\nAvailable Stock: " + product.getInventory());
+                throw new InventoryException("Cant add more!!\nAvailable Stock: " + sku.getInventory());
             }
 
             existingItem.get().setQuantity(newQuantity);
@@ -99,10 +101,10 @@ public class CartServiceImpl implements CartService {
         } else {
             // if it's not present we add it to cart
             CartItem newItem = new CartItem();
-            newItem.setProduct(product);
+            newItem.setSku(sku);
             newItem.setCart(userCart);
             newItem.setQuantity(cartItem.getQuantity());
-            newItem.setUnitPrice(calculateDiscountedPrice(product));
+            newItem.setUnitPrice(calculateDiscountedPrice(sku));
             newItem.setTotalPrice();
 
             userCart.getCartItems().add(newItem);
