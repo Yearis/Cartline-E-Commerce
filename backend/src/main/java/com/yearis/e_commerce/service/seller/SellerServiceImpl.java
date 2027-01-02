@@ -1,9 +1,7 @@
 package com.yearis.e_commerce.service.seller;
 
-import com.yearis.e_commerce.entity.Product;
 import com.yearis.e_commerce.entity.Seller;
 import com.yearis.e_commerce.entity.User;
-import com.yearis.e_commerce.enums.ProductStatus;
 import com.yearis.e_commerce.enums.SellerStatus;
 import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.ResourceAlreadyExistsException;
@@ -13,8 +11,8 @@ import com.yearis.e_commerce.security.Utils;
 import com.yearis.e_commerce.payload.seller.SellerRequest;
 import com.yearis.e_commerce.payload.seller.SellerResponse;
 import com.yearis.e_commerce.payload.seller.SellerUpdateRequest;
-import com.yearis.e_commerce.repository.product.ProductRepository;
 import com.yearis.e_commerce.repository.seller.SellerRepository;
+import com.yearis.e_commerce.service.product.ProductSkuService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -24,7 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -32,7 +29,7 @@ import java.util.Set;
 public class SellerServiceImpl implements SellerService {
 
     private final SellerRepository sellerRepository;
-    private final ProductRepository productRepository;
+    private final ProductSkuService productSkuService;
     private final SellerMapper sellerMapper;
     private final Utils utils;
 
@@ -228,15 +225,8 @@ public class SellerServiceImpl implements SellerService {
         // remove the role seller
         currentUser.getRoles().removeIf(role -> role.getName().equals("ROLE_SELLER"));
 
-        // then we find all its products and set them to archived and also set their inventory to 0
-        Set<Product> products = seller.getProducts();
-
-        products.forEach(product -> {
-            product.setStatus(ProductStatus.ARCHIVED);
-            product.setInventory(0);
-        });
-
-        productRepository.saveAll(products);
+        // archive all seller SKUs and queue search index deletion
+        productSkuService.archiveAllBySeller(seller.getId());
 
         sellerRepository.save(seller);
     }

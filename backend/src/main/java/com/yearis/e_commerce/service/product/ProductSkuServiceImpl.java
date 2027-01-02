@@ -204,6 +204,25 @@ public class ProductSkuServiceImpl implements ProductSkuService {
         if (wasZero) writeOutboxEvent(sku.getId(), "SKU_UPDATED");
     }
 
+    @Override
+    @Transactional
+    public void archiveAllBySeller(Long sellerId) {
+        List<ProductSku> skus = productSkuRepository.findBySellerId(sellerId);
+
+        if (skus.isEmpty()) {
+            return;
+        }
+
+        skus.forEach(sku -> {
+            sku.setStatus(ProductStatus.ARCHIVED);
+            sku.setInventory(0);
+        });
+
+        productSkuRepository.saveAll(skus);
+        
+        skus.forEach(sku -> writeOutboxEvent(sku.getId(), "SKU_DELETED"));
+    }
+
     private ProductSku findSkuOrThrow(Long skuId) {
         return productSkuRepository.findById(skuId)
                 .orElseThrow(() -> new ProductNotFoundException("SKU not found with id: " + skuId));

@@ -1,20 +1,18 @@
 package com.yearis.e_commerce.service.admin;
 
-import com.yearis.e_commerce.entity.Product;
 import com.yearis.e_commerce.entity.Role;
 import com.yearis.e_commerce.entity.Seller;
 import com.yearis.e_commerce.entity.User;
-import com.yearis.e_commerce.enums.ProductStatus;
 import com.yearis.e_commerce.enums.SellerStatus;
 import com.yearis.e_commerce.exception.ActionNotAllowedException;
 import com.yearis.e_commerce.exception.RoleNotFoundException;
 import com.yearis.e_commerce.exception.SellerNotFoundException;
 import com.yearis.e_commerce.mapper.SellerMapper;
 import com.yearis.e_commerce.payload.seller.SellerResponse;
-import com.yearis.e_commerce.repository.product.ProductRepository;
 import com.yearis.e_commerce.repository.role.RoleRepository;
 import com.yearis.e_commerce.repository.seller.SellerRepository;
 import com.yearis.e_commerce.repository.user.UserRepository;
+import com.yearis.e_commerce.service.product.ProductSkuService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -33,7 +30,7 @@ public class AdminServiceImpl implements AdminService {
     private final SellerRepository sellerRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
-    private final ProductRepository productRepository;
+    private final ProductSkuService productSkuService;
     private final SellerMapper sellerMapper;
 
     @Override
@@ -90,15 +87,8 @@ public class AdminServiceImpl implements AdminService {
         seller.getUser().getRoles().removeIf(role -> role.getName().equals("ROLE_SELLER"));
         userRepository.save(seller.getUser());
 
-        // then we find all its products and set them to archived and also set their inventory to 0
-        Set<Product> products = seller.getProducts();
-
-        products.forEach(product -> {
-            product.setStatus(ProductStatus.ARCHIVED);
-            product.setInventory(0);
-        });
-
-        productRepository.saveAll(products);
+        // archive all seller SKUs and queue search index deletion
+        productSkuService.archiveAllBySeller(sellerId);
 
         return sellerMapper.toResponse(sellerRepository.save(seller));
     }

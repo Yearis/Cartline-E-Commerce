@@ -29,4 +29,6 @@ public interface ProductSkuService {
     void reduceStock(Long skuId, int quantity);
 
     void increaseStock(Long skuId, int quantity);
+
+    void archiveAllBySeller(Long sellerId);
 }

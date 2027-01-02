@@ -58,7 +58,7 @@ public class Seller {
 
     // 1 seller -> many products
     @OneToMany(mappedBy = "seller", fetch = FetchType.LAZY)
-    private Set<Product> products = new HashSet<>();
+    private Set<ProductSku> products = new HashSet<>();
 
     // 1 seller -> many reviews
     @OneToMany(mappedBy = "seller", cascade = CascadeType.ALL, orphanRemoval = true)
